@@ -1,3 +1,7 @@
+# Dashboard de la Tarea 4: retiro de empleados (IBM HR Analytics)
+# Autora: Mónica Johanna Bautista Hurtado, grupo 47, curso 203008069 UNAD
+# Presenta el EDA de la Tarea 3 para una audiencia no técnica.
+
 import streamlit as st
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -5,9 +9,10 @@ import seaborn as sns
 from scipy import stats
 
 st.set_page_config(page_title="Retiro de empleados IBM HR", layout="wide")
-sns.set_theme(style="whitegrid")
+sns.set_theme(style="whitegrid")  # estilo de fondo con cuadrícula para todos los gráficos
 
 
+# Carga el CSV una sola vez (caché) y crea columnas en español para mostrar al usuario
 @st.cache_data
 def cargar_datos():
     df = pd.read_csv("empleados_ibm_hr.csv")
@@ -18,11 +23,14 @@ def cargar_datos():
         "Research & Development": "Investigación y Desarrollo",
         "Human Resources": "Recursos Humanos",
     })
+    # Mismos rangos de edad usados en la Tarea 3
     df["GrupoEdad"] = pd.cut(df["Age"], bins=[17, 29, 39, 49, 60],
                              labels=["18-29", "30-39", "40-49", "50-60"])
     return df
 
 
+# Prueba t de Welch de la Tarea 3 (Parte 1): compara el ingreso de quienes se retiraron
+# con el de quienes permanecen, sin suponer varianzas iguales (equal_var=False)
 @st.cache_data
 def prueba_welch(df):
     retirados = df.loc[df["Attrition"] == "Yes", "MonthlyIncome"]
@@ -49,12 +57,14 @@ with st.sidebar:
     ingreso = st.slider("Ingreso mensual (USD)", 1000, 20000, (1000, 20000), step=500)
     st.caption("Todos los gráficos y métricas se actualizan con estos filtros.")
 
+# Aplicación de los filtros: f es el DataFrame filtrado que usan las métricas, la tabla y los gráficos
 f = df[df["Age"].between(*edad) & df["MonthlyIncome"].between(*ingreso)]
-if deptos:
+if deptos:  # multiselect vacío = todos los departamentos
     f = f[f["Departamento"].isin(deptos)]
 if horas != "Todos":
     f = f[f["HorasExtra"] == horas]
 
+# Si la combinación de filtros no deja registros se avisa y se detiene la app
 if f.empty:
     st.warning("No hay empleados con esa combinación de filtros. Amplíe los rangos.")
     st.stop()
@@ -69,11 +79,13 @@ with tab1:
     c2.metric("Ingreso medio", f"${f['MonthlyIncome'].mean():,.0f}")
     c3.metric("Desviación estándar", f"${f['MonthlyIncome'].std():,.0f}")
     c4.metric("Edad promedio", f"{f['Age'].mean():.1f} años")
+    # La diferencia frente al total solo se muestra cuando hay filtros activos
     tasa = (f["Attrition"] == "Yes").mean() * 100
     tasa_total = (df["Attrition"] == "Yes").mean() * 100
     c5.metric("Tasa de retiro", f"{tasa:.1f} %",
               delta=f"{tasa - tasa_total:+.1f} pts vs. total" if len(f) < len(df) else None,
               delta_color="inverse")
+    # Columnas que se muestran en la tabla, con nombres en español mediante column_config
     columnas = ["EmployeeNumber", "Age", "Departamento", "JobRole", "JobLevel",
                 "MonthlyIncome", "HorasExtra", "YearsAtCompany", "Retiro"]
     st.dataframe(
@@ -94,6 +106,7 @@ with tab1:
 
 # ---------------- Visualizaciones ----------------
 with tab2:
+    # Gráficos de la Tarea 3, Parte 3, ahora calculados sobre los datos filtrados
     col_a, col_b = st.columns(2)
     with col_a:
         fig, ax = plt.subplots(figsize=(6, 4))
@@ -115,6 +128,7 @@ with tab2:
 
     col_c, col_d = st.columns(2)
     with col_c:
+        # Porcentaje de empleados que se retiraron en cada grupo de edad
         tasa_edad = (f.groupby("GrupoEdad", observed=True)["Attrition"]
                      .apply(lambda s: (s == "Yes").mean() * 100).reset_index())
         fig, ax = plt.subplots(figsize=(6, 4))
@@ -126,6 +140,7 @@ with tab2:
         plt.close(fig)
     with col_d:
         fig, ax = plt.subplots(figsize=(6, 4))
+        # JobLevel solo tiene 5 valores; stripplot evita que los puntos queden encimados
         sns.stripplot(data=f, x="JobLevel", y="MonthlyIncome", hue="Retiro", alpha=0.5,
                       palette={"Permanece": "#2a6f97", "Se retiró": "#d1495b"}, ax=ax)
         ax.set_title("Nivel del cargo frente a ingreso mensual")
@@ -134,6 +149,7 @@ with tab2:
         st.pyplot(fig)
         plt.close(fig)
 
+    # Mapa de calor de correlaciones entre variables numéricas
     numericas = ["Age", "MonthlyIncome", "JobLevel", "TotalWorkingYears",
                  "YearsAtCompany", "DistanceFromHome"]
     nombres = ["Edad", "Ingreso", "Nivel", "Años de experiencia", "Años en la empresa",
@@ -149,6 +165,7 @@ with tab2:
 # ---------------- Validación estadística ----------------
 with tab3:
     st.subheader("¿Los empleados que se retiran ganan menos?")
+    # Se usa df completo (no el filtrado) para que el resultado sea el mismo de la Tarea 3
     retirados, permanecen, t, p = prueba_welch(df)
     c1, c2, c3 = st.columns(3)
     c1.metric("Ingreso medio de quienes se retiraron", f"${retirados.mean():,.0f}")
@@ -170,6 +187,7 @@ indica que el ingreso bajo y el retiro suelen aparecer juntos.
     st.caption("La prueba se calcula sobre los 1.470 empleados, igual que en la Tarea 3. "
                "Los filtros no la modifican.")
     fig, ax = plt.subplots(figsize=(7, 3.5))
+    # Curvas de densidad del ingreso para los dos grupos
     sns.kdeplot(permanecen, fill=True, label="Permanecen", color="#2a6f97", ax=ax)
     sns.kdeplot(retirados, fill=True, label="Se retiraron", color="#d1495b", ax=ax)
     ax.set_xlabel("Ingreso mensual (USD)")
@@ -181,6 +199,7 @@ indica que el ingreso bajo y el retiro suelen aparecer juntos.
 
 # ---------------- Hallazgos ----------------
 with tab4:
+    # Narrativa para audiencia no técnica: las cuatro preguntas de la guía en orden
     st.subheader("¿Qué analicé?")
     st.write(
         "Revisé la información de 1.470 empleados de una empresa ficticia creada por IBM para "
@@ -202,6 +221,7 @@ with tab4:
     )
     col1, col2 = st.columns(2)
     with col1:
+        # Gráfico 1 de la narrativa: retiro según horas extra
         tasa_he = (df.groupby("HorasExtra")["Attrition"]
                    .apply(lambda s: (s == "Yes").mean() * 100).reindex(["No", "Sí"]))
         fig, ax = plt.subplots(figsize=(5, 3.5))
@@ -215,6 +235,7 @@ with tab4:
         st.pyplot(fig)
         plt.close(fig)
     with col2:
+        # Gráfico 2 de la narrativa: salario promedio por nivel del cargo
         sal_nivel = df.groupby("JobLevel")["MonthlyIncome"].mean()
         fig, ax = plt.subplots(figsize=(5, 3.5))
         ax.plot(sal_nivel.index, sal_nivel.values, marker="o", color="#2a6f97")
