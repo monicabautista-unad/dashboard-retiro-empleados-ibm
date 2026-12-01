@@ -53,7 +53,7 @@ https://retiro-empleados-monica.streamlit.app
 
 ## Autora
 
-Mónica Johanna Bautista Hurtado
-Programación para el análisis de datos (203008069), grupo 47
-Universidad Nacional Abierta y a Distancia (UNAD)
+Mónica Johanna Bautista Hurtado  
+Programación para el análisis de datos (203008069), grupo 47  
+Universidad Nacional Abierta y a Distancia (UNAD)  
 Diciembre de 2026
