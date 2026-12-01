@@ -41,6 +41,7 @@ st.caption("Tablero construido a partir del análisis exploratorio de la Tarea 3
 with st.sidebar:
     st.header("Filtros")
     deptos = st.multiselect("Departamento", sorted(df["Departamento"].unique()),
+                            placeholder="Todos",
                             help="Si no selecciona ninguno, se muestran todos.")
     horas = st.selectbox("¿Trabaja horas extra?", ["Todos", "Sí", "No"])
     edad = st.slider("Rango de edad", int(df["Age"].min()), int(df["Age"].max()),
@@ -68,8 +69,10 @@ with tab1:
     c2.metric("Ingreso medio", f"${f['MonthlyIncome'].mean():,.0f}")
     c3.metric("Desviación estándar", f"${f['MonthlyIncome'].std():,.0f}")
     c4.metric("Edad promedio", f"{f['Age'].mean():.1f} años")
-    c5.metric("Tasa de retiro", f"{(f['Attrition'] == 'Yes').mean() * 100:.1f} %",
-              delta=f"{((f['Attrition'] == 'Yes').mean() - 0.161) * 100:+.1f} pts vs. total",
+    tasa = (f["Attrition"] == "Yes").mean() * 100
+    tasa_total = (df["Attrition"] == "Yes").mean() * 100
+    c5.metric("Tasa de retiro", f"{tasa:.1f} %",
+              delta=f"{tasa - tasa_total:+.1f} pts vs. total" if len(f) < len(df) else None,
               delta_color="inverse")
     columnas = ["EmployeeNumber", "Age", "Departamento", "JobRole", "JobLevel",
                 "MonthlyIncome", "HorasExtra", "YearsAtCompany", "Retiro"]
